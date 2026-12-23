@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Explore Flights, Hotels & Packages — Travel Go{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container">
+    <h1>Explore Travel Go</h1>
+    <p>Search nonstop flights, boutique hotels, and curated holiday packages with live inventory.</p>
+  </div>
+</section>
+
+<div class="container">
+  {% if initial_error %}
+    <div class="alert alert-error mt-2">{{ initial_error }}</div>
+  {% endif %}
+
+  <form id="explore-filter-form" class="filter-bar">
+    <div class="field">
+      <label for="f-q">Search</label>
+      <input id="f-q" name="q" type="text" class="input" placeholder="City, airline, hotel, amenity..." value="{{ filters.get('q', '') if filters else '' }}" />
+    </div>
+    <div class="field">
+      <label for="f-category">Category</label>
+      <select id="f-category" name="category" class="select">
+        <option value="all" {{ 'selected' if not filters or not filters.get('category') or filters.get('category') == 'all' else '' }}>All Travel</option>
+        <option value="flight" {{ 'selected' if filters and filters.get('category') == 'flight' else '' }}>✈ Flights</option>
+        <option value="hotel" {{ 'selected' if filters and filters.get('category') == 'hotel' else '' }}>🏨 Hotels</option>
+        <option value="package" {{ 'selected' if filters and filters.get('category') == 'package' else '' }}>🧭 Packages</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-max-price">Max Price (USD)</label>
+      <input id="f-max-price" name="max_price" type="number" min="0" step="10" class="input" placeholder="Any" value="{{ filters.get('max_price', '') if filters else '' }}" />
+    </div>
+    <div class="field">
+      <label for="f-guests">Min Seats/Spots</label>
+      <input id="f-guests" name="guests" type="number" min="1" max="20" class="input" placeholder="1+" value="{{ filters.get('guests', '') if filters else '' }}" />
+    </div>
+    <div class="field">
+      <label for="f-sort">Sort By</label>
+      <select id="f-sort" name="sort" class="select">
+        <option value="featured" {{ 'selected' if not filters or filters.get('sort', 'featured') == 'featured' else '' }}>Featured & Top Rated</option>
+        <option value="price_asc" {{ 'selected' if filters and filters.get('sort') == 'price_asc' else '' }}>Price: Low to High</option>
+        <option value="price_desc" {{ 'selected' if filters and filters.get('sort') == 'price_desc' else '' }}>Price: High to Low</option>
+        <option value="rating" {{ 'selected' if filters and filters.get('sort') == 'rating' else '' }}>Highest Rating</option>
+        <option value="availability" {{ 'selected' if filters and filters.get('sort') == 'availability' else '' }}>Most Availability</option>
+      </select>
+    </div>
+    <div style="display:flex; gap:0.45rem;">
+      <button type="submit" class="btn btn-primary">Filter</button>
+      <button type="button" id="f-reset-btn" class="btn btn-outline">Reset</button>
+    </div>
+  </form>
+
+  <div class="section-header mt-3" style="margin-bottom:1.1rem;">
+    <div>
+      <p id="results-summary" class="text-sm text-muted">
+        Showing <strong>{{ initial_listings|length if initial_listings is defined else 0 }}</strong> travel option(s)
+        {% if filters and filters.get('destination') %} in <strong>{{ filters.get('destination') }}</strong>{% endif %}
+      </p>
+    </div>
+    <div class="chip-row" style="margin:0;">
+      <button type="button" class="tab-btn btn-sm" data-quick-cat="">All</button>
+      <button type="button" class="tab-btn btn-sm" data-quick-cat="flight">Flights</button>
+      <button type="button" class="tab-btn btn-sm" data-quick-cat="hotel">Hotels</button>
+      <button type="button" class="tab-btn btn-sm" data-quick-cat="package">Packages</button>
+    </div>
+  </div>
+
+  <div id="listings-grid" class="grid-3">
+    {% if initial_listings is defined and initial_listings %}
+      {% for item in initial_listings %}
+        {% set is_saved = current_user and item.listing_id in current_user.saved_listings %}
+        <article class="card listing-card">
+          <div class="card-media">
+            <a href="{{ url_for('listing_detail_page', listing_id=item.listing_id) }}">
+              <img src="{{ item.image }}" alt="{{ item.title }}" loading="lazy" />
+            </a>
+            <div class="card-media-top">
+              <span class="badge badge-{{ item.category }}">{{ item.category|capitalize }}</span>
+              <button type="button" class="save-heart {{ 'saved' if is_saved else '' }}"
+                onclick="TG.toggleSave('{{ item.listing_id }}', this)">{{ '♥' if is_saved else '♡' }}</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="card-meta-row">
+              <span>{{ item.destination }}, {{ item.country }}</span>
+              <span class="rating-chip"><span class="star">★</span> {{ "%.1f"|format(item.rating) }}</span>
+            </div>
+            <h3 class="card-title"><a href="{{ url_for('listing_detail_page', listing_id=item.listing_id) }}">{{ item.title }}</a></h3>
+            <p class="card-sub">{{ item.provider }} · {{ item.duration }}</p>
+            <div class="chip-row">
+              {% for am in item.amenities[:3] %}<span class="chip">{{ am }}</span>{% endfor %}
+            </div>
+            <div class="card-footer">
+              <div class="price-block">
+                <small>{{ 'per night' if item.category == 'hotel' else 'per traveler' }} · {{ item.available_units }} left</small>
+                <strong data-price-usd="{{ item.price }}">${{ "%.2f"|format(item.price) }}</strong>
+              </div>
+              <a class="btn btn-primary btn-sm" href="{{ url_for('listing_detail_page', listing_id=item.listing_id) }}">View & Book</a>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state" style="grid-column:1 / -1;">
+        <h3>No matching trips found</h3>
+        <p>Try widening your search term, removing a price limit, or switching categories.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const form = document.getElementById("explore-filter-form");
+  const grid = document.getElementById("listings-grid");
+  const summary = document.getElementById("results-summary");
+  const initialDest = {{ (filters.get('destination', '') if filters else '') | tojson }};
+
+  async function runFilter() {
+    const params = new URLSearchParams();
+    const q = document.getElementById("f-q").value.trim();
+    const category = document.getElementById("f-category").value;
+    const maxPrice = document.getElementById("f-max-price").value.trim();
+    const guests = document.getElementById("f-guests").value.trim();
+    const sort = document.getElementById("f-sort").value;
+
+    if (q) params.set("q", q);
+    if (category && category !== "all") params.set("category", category);
+    if (maxPrice) params.set("max_price", maxPrice);
+    if (guests) params.set("guests", guests);
+    if (sort) params.set("sort", sort);
+    if (initialDest && !q) params.set("destination", initialDest);
+
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1 / -1;">Searching live Travel Go inventory...</div>`;
+    try {
+      const data = await TG.api(`/api/listings?${params.toString()}`);
+      window.history.replaceState({}, "", `/explore${params.toString() ? "?" + params.toString() : ""}`);
+      summary.innerHTML = `Showing <strong>${data.count}</strong> travel option(s)`;
+      if (!data.listings.length) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1 / -1;"><h3>No matching trips found</h3><p>Try adjusting your filters or clearing your search query.</p></div>`;
+        return;
+      }
+      grid.innerHTML = data.listings.map(TG.renderListingCard).join("");
+    } catch (err) {
+      grid.innerHTML = `<div class="alert alert-error" style="grid-column:1 / -1;">${TG.escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    runFilter();
+  });
+
+  document.getElementById("f-sort").addEventListener("change", runFilter);
+  document.getElementById("f-category").addEventListener("change", runFilter);
+
+  document.getElementById("f-reset-btn").addEventListener("click", () => {
+    form.reset();
+    document.getElementById("f-category").value = "all";
+    document.getElementById("f-sort").value = "featured";
+    window.history.replaceState({}, "", "/explore");
+    window.location.href = "/explore";
+  });
+
+  document.querySelectorAll("[data-quick-cat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cat = btn.getAttribute("data-quick-cat") || "all";
+      document.getElementById("f-category").value = cat;
+      runFilter();
+    });
+  });
+
+  window.addEventListener("tg:currency-changed", () => TG.refreshAllPrices());
+</script>
+{% endblock %}

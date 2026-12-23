@@ -1,0 +1,22 @@
+# Python virtual environment & cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Environment & local secrets (never commit real config)
+.env
+.env.local
+
+# Local demo database runtime files
+# Keep instance/ directory tracked via .gitkeep or sample seed if desired
+instance/demo_data.json
+instance/*.log
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

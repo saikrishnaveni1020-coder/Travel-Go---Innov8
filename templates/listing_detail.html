@@ -1,0 +1,457 @@
+{% extends "base.html" %}
+{% block title %}{{ listing.title }} — Travel Go{% endblock %}
+
+{% block content %}
+<div class="container section-tight">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+    <a href="{{ url_for('explore_page', category=listing.category) }}" class="text-sm" style="color:var(--sky-600); font-weight:700;">
+      ← Back to {{ listing.category|capitalize }}s
+    </a>
+    <button type="button" id="detail-save-btn" class="btn btn-outline btn-sm" onclick="TG.toggleSave('{{ listing.listing_id }}', this)">
+      {{ '♥ Saved' if is_saved else '♡ Save Trip' }}
+    </button>
+  </div>
+
+  <div class="detail-layout">
+    <!-- Left Column: Visuals, Details & Reviews -->
+    <div>
+      <img src="{{ listing.image }}" alt="{{ listing.title }}" class="detail-hero-img" />
+
+      <div class="panel mt-2">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:0.75rem; align-items:flex-start;">
+          <div>
+            <div style="display:flex; gap:0.5rem; align-items:center; margin-bottom:0.4rem;">
+              <span class="badge badge-{{ listing.category }}">{{ listing.category|capitalize }}</span>
+              <span class="chip">{{ listing.listing_id }}</span>
+              <span class="rating-chip"><span class="star">★</span> <span id="detail-rating">{{ "%.1f"|format(listing.rating) }}</span> (<span id="detail-review-count">{{ listing.review_count }}</span> reviews)</span>
+            </div>
+            <h1 style="margin:0; font-size:1.85rem; color:var(--navy-900);">{{ listing.title }}</h1>
+            <p class="card-sub" style="margin-top:0.3rem;">
+              {{ listing.provider }} · {{ listing.origin }} → {{ listing.destination }}, {{ listing.country }} · {{ listing.duration }}
+            </p>
+          </div>
+          <div style="text-align:right;">
+            <span class="badge {{ 'badge-confirmed' if listing.available_units > 5 else 'badge-simulated' }}" id="avail-badge">
+              {{ listing.available_units }} {{ 'rooms' if listing.category == 'hotel' else ('seats' if listing.category == 'flight' else 'spots') }} left
+            </span>
+          </div>
+        </div>
+
+        <p style="color:var(--text-secondary); margin-top:0.75rem;">{{ listing.description }}</p>
+
+        <h3 style="margin:1.25rem 0 0.45rem; color:var(--navy-900);">Included Highlights</h3>
+        <ul class="highlights-list">
+          {% for h in listing.highlights %}
+            <li><span style="color:var(--teal-600); font-weight:800;">✓</span> {{ h }}</li>
+          {% endfor %}
+        </ul>
+
+        <h3 style="margin:1.25rem 0 0.45rem; color:var(--navy-900);">Amenities & Features</h3>
+        <div class="chip-row" style="margin-bottom:0;">
+          {% for am in listing.amenities %}
+            <span class="chip">{{ am }}</span>
+          {% endfor %}
+        </div>
+
+        <div class="alert alert-info mt-3" style="margin-bottom:0;">
+          <strong>Cancellation Policy:</strong> {{ listing.cancellation_policy }}
+        </div>
+      </div>
+
+      <!-- Reviews Panel -->
+      <div class="panel mt-2">
+        <div class="section-header" style="margin-bottom:1rem;">
+          <div>
+            <h3 style="margin:0; color:var(--navy-900);">Traveler Reviews</h3>
+            <p class="text-sm text-muted">Verified feedback from Travel Go guests.</p>
+          </div>
+        </div>
+
+        <div id="reviews-list">
+          {% if reviews %}
+            {% for r in reviews %}
+              <div class="review-card">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <strong>{{ r.user_name }}</strong>
+                  <span style="color:#f59e0b; font-weight:700;">{{ '★' * r.rating }}{{ '☆' * (5 - r.rating) }}</span>
+                </div>
+                <div style="font-weight:700; color:var(--navy-900); margin-top:0.2rem;">{{ r.title }}</div>
+                <p class="text-sm" style="color:var(--text-secondary); margin:0.25rem 0 0;">{{ r.comment }}</p>
+              </div>
+            {% endfor %}
+          {% else %}
+            <p class="text-muted text-sm" id="no-reviews-msg">No reviews yet. Be the first traveler to share your experience!</p>
+          {% endif %}
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:1.25rem 0;" />
+
+        {% if current_user %}
+          <form id="review-form">
+            <h4 style="margin:0 0 0.75rem; color:var(--navy-900);">Write a Review</h4>
+            <div class="grid-2">
+              <div class="field">
+                <label for="rev-rating">Rating</label>
+                <select id="rev-rating" class="select" required>
+                  <option value="5">★★★★★ — Exceptional (5/5)</option>
+                  <option value="4">★★★★☆ — Great (4/5)</option>
+                  <option value="3">★★★☆☆ — Good (3/5)</option>
+                  <option value="2">★★☆☆☆ — Fair (2/5)</option>
+                  <option value="1">★☆☆☆☆ — Needs Improvement (1/5)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="rev-title">Headline</label>
+                <input id="rev-title" class="input" type="text" placeholder="Memorable experience!" required />
+              </div>
+            </div>
+            <div class="field mt-1">
+              <label for="rev-comment">Your Review</label>
+              <textarea id="rev-comment" class="textarea" rows="3" placeholder="Tell fellow travelers about comfort, service, and timing..." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-navy btn-sm mt-2">Publish Review</button>
+          </form>
+        {% else %}
+          <p class="text-sm text-muted">
+            <a href="{{ url_for('auth_page', next=request.path) }}" style="color:var(--sky-600); font-weight:700;">Sign in</a> to post a traveler review.
+          </p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Right Column: Sticky Booking Widget -->
+    <aside class="booking-sticky">
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:1rem;">
+          <div>
+            <small class="text-muted">Starting from</small>
+            <div style="font-size:1.75rem; font-weight:800; color:var(--navy-900);" data-price-usd="{{ listing.price }}">
+              ${{ "%.2f"|format(listing.price) }}
+            </div>
+          </div>
+          <span class="text-sm text-muted">{{ 'per night' if listing.category == 'hotel' else 'per traveler' }}</span>
+        </div>
+
+        <form id="booking-form">
+          <div class="grid-2">
+            <div class="field">
+              <label for="b-checkin">{{ 'Check-In' if listing.category == 'hotel' else 'Departure Date' }}</label>
+              <input id="b-checkin" type="date" class="input" value="{{ default_check_in }}" required />
+            </div>
+            {% if listing.category == 'hotel' %}
+              <div class="field">
+                <label for="b-checkout">Check-Out</label>
+                <input id="b-checkout" type="date" class="input" value="{{ default_check_out }}" required />
+              </div>
+            {% else %}
+              <div class="field">
+                <label for="b-guests">Travelers</label>
+                <input id="b-guests" type="number" class="input" min="1" max="20" value="1" required />
+              </div>
+            {% endif %}
+          </div>
+
+          {% if listing.category == 'hotel' %}
+            <div class="field mt-1">
+              <label for="b-guests">Guests (2 guests per room)</label>
+              <input id="b-guests" type="number" class="input" min="1" max="20" value="2" required />
+            </div>
+          {% endif %}
+
+          <div class="field mt-2">
+            <label>Select {{ 'Cabin Class' if listing.category == 'flight' else ('Room Type' if listing.category == 'hotel' else 'Package Tier') }}</label>
+            <div class="tier-list" id="tier-list">
+              {% for t in tiers %}
+                <label class="tier-option {{ 'selected' if loop.first else '' }}">
+                  <div>
+                    <input type="radio" name="tier" value="{{ t.name }}" {{ 'checked' if loop.first else '' }} style="margin-right:0.4rem;" />
+                    <strong>{{ t.name }}</strong>
+                    <div class="text-muted" style="font-size:0.78rem; padding-left:1.35rem;">{{ t.perk }}</div>
+                  </div>
+                  <span style="font-weight:700; color:var(--navy-900); font-size:0.86rem;">{{ "%.2g"|format(t.multiplier) }}×</span>
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="field mt-2">
+            <label for="b-promo">Promo Code (optional)</label>
+            <div style="display:flex; gap:0.45rem;">
+              <input id="b-promo" type="text" class="input" placeholder="TRAVEL10, GOFIRST, CLOUD15" />
+              <button type="button" id="apply-promo-btn" class="btn btn-outline btn-sm">Apply</button>
+            </div>
+            <small id="promo-feedback" class="text-muted" style="font-size:0.78rem;"></small>
+          </div>
+
+          <div class="fare-breakdown" id="fare-breakdown">
+            <div class="fare-row"><span id="q-base-label">Base fare</span><strong id="q-base-val">—</strong></div>
+            <div class="fare-row"><span>Taxes & Cloud Service Fee (12%)</span><strong id="q-tax-val">—</strong></div>
+            <div class="fare-row discount hidden" id="q-discount-row"><span id="q-discount-label">Promo discount</span><strong id="q-discount-val">—</strong></div>
+            <div class="fare-row total"><span>Total Due</span><strong id="q-total-val">—</strong></div>
+          </div>
+
+          <hr style="border:none; border-top:1px solid var(--border); margin:1rem 0;" />
+
+          <div class="field">
+            <label for="b-name">Lead Traveler Name</label>
+            <input id="b-name" class="input" type="text" value="{{ current_user.full_name if current_user else '' }}" placeholder="Full name as on ID/Passport" required />
+          </div>
+          <div class="grid-2 mt-1">
+            <div class="field">
+              <label for="b-email">Email</label>
+              <input id="b-email" class="input" type="email" value="{{ current_user.email if current_user else '' }}" placeholder="you@example.com" required />
+            </div>
+            <div class="field">
+              <label for="b-phone">Phone (for alerts)</label>
+              <input id="b-phone" class="input" type="tel" value="{{ current_user.phone if current_user else '' }}" placeholder="+1-..." />
+            </div>
+          </div>
+          <div class="field mt-1">
+            <label for="b-notes">Special Requests</label>
+            <textarea id="b-notes" class="textarea" rows="2" placeholder="Seat preference, dietary meal, late check-in..."></textarea>
+          </div>
+
+          <div id="booking-error" class="alert alert-error mt-2 hidden"></div>
+
+          {% if current_user %}
+            <button type="submit" id="confirm-booking-btn" class="btn btn-coral btn-lg mt-2" style="width:100%;" {{ 'disabled' if listing.available_units <= 0 else '' }}>
+              {{ 'Sold Out' if listing.available_units <= 0 else 'Confirm & Book Now →' }}
+            </button>
+            <p class="text-muted text-sm mt-1" style="text-align:center; font-size:0.78rem;">
+              🔔 Instant PNR &amp; confirmation alert sent via {{ 'Amazon SNS' if platform_info.active_mode == 'aws' else 'Local SNS Simulation' }}.
+            </p>
+          {% else %}
+            <a href="{{ url_for('auth_page', next=request.path) }}" class="btn btn-primary btn-lg mt-2" style="width:100%;">
+              Sign In to Complete Booking →
+            </a>
+          {% endif %}
+        </form>
+      </div>
+    </aside>
+  </div>
+
+  {% if related_listings %}
+    <section class="section" style="padding-bottom:0;">
+      <h2 style="color:var(--navy-900); margin-bottom:1.1rem;">You Might Also Like</h2>
+      <div class="grid-3">
+        {% for item in related_listings %}
+          <article class="card listing-card">
+            <div class="card-media">
+              <a href="{{ url_for('listing_detail_page', listing_id=item.listing_id) }}">
+                <img src="{{ item.image }}" alt="{{ item.title }}" loading="lazy" />
+              </a>
+              <div class="card-media-top">
+                <span class="badge badge-{{ item.category }}">{{ item.category|capitalize }}</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <h3 class="card-title"><a href="{{ url_for('listing_detail_page', listing_id=item.listing_id) }}">{{ item.title }}</a></h3>
+              <p class="card-sub">{{ item.destination }}, {{ item.country }}</p>
+              <div class="card-footer">
+                <strong data-price-usd="{{ item.price }}">${{ "%.2f"|format(item.price) }}</strong>
+                <a class="btn btn-outline btn-sm" href="{{ url_for('listing_detail_page', listing_id=item.listing_id) }}">View</a>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+</div>
+
+<!-- Booking Confirmation Modal -->
+<div class="modal-backdrop" id="confirm-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🎉 Booking Confirmed!</h3>
+      <button type="button" class="modal-close" onclick="TG.closeModal('confirm-modal')">×</button>
+    </div>
+    <div id="confirm-modal-body"></div>
+    <div style="display:flex; gap:0.65rem; justify-content:flex-end; margin-top:1.25rem;">
+      <a href="{{ url_for('notifications_page') }}" class="btn btn-outline">View SNS Alert</a>
+      <a href="{{ url_for('bookings_page') }}" class="btn btn-primary">Go to My Bookings →</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const LISTING_ID = {{ listing.listing_id | tojson }};
+  const LISTING_CATEGORY = {{ listing.category | tojson }};
+  let lastQuote = null;
+
+  function selectedTier() {
+    const checked = document.querySelector('input[name="tier"]:checked');
+    return checked ? checked.value : "";
+  }
+
+  function renderQuote(q) {
+    lastQuote = q;
+    document.getElementById("q-base-label").textContent = `Base fare (${q.tier} · ${q.billing_unit_label})`;
+    document.getElementById("q-base-val").textContent = TG.formatMoney(q.base_amount);
+    document.getElementById("q-tax-val").textContent = TG.formatMoney(q.tax_amount);
+    document.getElementById("q-total-val").textContent = TG.formatMoney(q.total_amount);
+
+    const discRow = document.getElementById("q-discount-row");
+    if (q.discount_amount > 0) {
+      discRow.classList.remove("hidden");
+      document.getElementById("q-discount-label").textContent = `Discount (${q.promo_code})`;
+      document.getElementById("q-discount-val").textContent = `-${TG.formatMoney(q.discount_amount)}`;
+    } else {
+      discRow.classList.add("hidden");
+    }
+
+    const pf = document.getElementById("promo-feedback");
+    if (q.promo_message) {
+      pf.textContent = q.promo_message;
+      pf.style.color = q.discount_amount > 0 ? "var(--emerald-600)" : "var(--rose-600)";
+    } else {
+      pf.textContent = "";
+    }
+  }
+
+  async function refreshQuote() {
+    try {
+      const payload = {
+        listing_id: LISTING_ID,
+        guests: Number(document.getElementById("b-guests").value || 1),
+        tier: selectedTier(),
+        check_in_date: document.getElementById("b-checkin").value,
+        check_out_date: document.getElementById("b-checkout")?.value || "",
+        promo_code: document.getElementById("b-promo").value.trim(),
+      };
+      const res = await TG.api("/api/bookings/quote", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      renderQuote(res.quote);
+    } catch (err) {
+      console.warn("Quote error:", err.message);
+    }
+  }
+
+  document.querySelectorAll(".tier-option").forEach((label) => {
+    label.addEventListener("click", () => {
+      document.querySelectorAll(".tier-option").forEach((l) => l.classList.remove("selected"));
+      label.classList.add("selected");
+      const radio = label.querySelector("input[type='radio']");
+      if (radio) radio.checked = true;
+      refreshQuote();
+    });
+  });
+
+  ["b-guests", "b-checkin", "b-checkout"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("change", refreshQuote);
+  });
+  document.getElementById("apply-promo-btn").addEventListener("click", refreshQuote);
+  window.addEventListener("tg:currency-changed", () => { if (lastQuote) renderQuote(lastQuote); });
+
+  refreshQuote();
+
+  // Booking submit
+  const bookingForm = document.getElementById("booking-form");
+  bookingForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errBox = document.getElementById("booking-error");
+    errBox.classList.add("hidden");
+    const btn = document.getElementById("confirm-booking-btn");
+    if (!btn) return;
+    btn.disabled = true;
+    btn.textContent = "Confirming Booking...";
+
+    try {
+      const res = await TG.api("/api/bookings", {
+        method: "POST",
+        body: JSON.stringify({
+          listing_id: LISTING_ID,
+          check_in_date: document.getElementById("b-checkin").value,
+          check_out_date: document.getElementById("b-checkout")?.value || "",
+          guests: Number(document.getElementById("b-guests").value || 1),
+          tier: selectedTier(),
+          promo_code: document.getElementById("b-promo").value.trim(),
+          traveler_name: document.getElementById("b-name").value.trim(),
+          traveler_email: document.getElementById("b-email").value.trim(),
+          traveler_phone: document.getElementById("b-phone").value.trim(),
+          special_requests: document.getElementById("b-notes").value.trim(),
+        }),
+      });
+      const b = res.booking;
+      const n = res.notification;
+      const unitTxt = LISTING_CATEGORY === "hotel" ? "rooms" : (LISTING_CATEGORY === "flight" ? "seats" : "spots");
+      document.getElementById("avail-badge").textContent = `${res.remaining_units} ${unitTxt} left`;
+
+      document.getElementById("confirm-modal-body").innerHTML = `
+        <div class="voucher-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+            <div>
+              <small class="text-muted">Booking ID</small>
+              <div style="font-weight:800; color:var(--navy-900);">${TG.escapeHtml(b.booking_id)}</div>
+            </div>
+            <div style="text-align:right;">
+              <small class="text-muted">PNR / Voucher Code</small>
+              <div style="font-size:1.3rem; font-weight:800; color:var(--teal-600); letter-spacing:0.08em;">${TG.escapeHtml(b.pnr_code)}</div>
+            </div>
+          </div>
+          <hr style="border:none; border-top:1px dashed var(--border-strong); margin:0.85rem 0;" />
+          <p style="margin:0.2rem 0;"><strong>Trip:</strong> ${TG.escapeHtml(b.listing_title)}</p>
+          <p style="margin:0.2rem 0;"><strong>Traveler:</strong> ${TG.escapeHtml(b.traveler_name)} (${b.guests} guest(s) · ${TG.escapeHtml(b.tier)})</p>
+          <p style="margin:0.2rem 0;"><strong>Travel Date:</strong> ${TG.escapeHtml(b.check_in_date)}</p>
+          <p style="margin:0.2rem 0;"><strong>Total Charged:</strong> ${TG.formatMoney(b.total_amount)}</p>
+        </div>
+        <div class="alert alert-info mt-2" style="margin-bottom:0;">
+          <strong>🔔 SNS Notification (${TG.escapeHtml(n?.status || "sent")}):</strong> ${TG.escapeHtml(n?.subject || "Confirmation sent.")}
+          <div class="text-muted" style="font-size:0.78rem; margin-top:0.2rem;">Message ID: ${TG.escapeHtml(n?.sns_message_id || "—")} · Channel: ${TG.escapeHtml(n?.channel || "—")}</div>
+        </div>`;
+      TG.openModal("confirm-modal");
+      TG.toast(res.message, "success");
+      TG.toast(`SNS Alert Dispatched: ${n?.subject || "Booking Confirmed"}`, "sns", 6000);
+      TG.syncNotifCount();
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.classList.remove("hidden");
+      TG.toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Confirm & Book Now →";
+    }
+  });
+
+  // Review form
+  const revForm = document.getElementById("review-form");
+  if (revForm) {
+    revForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await TG.api(`/api/listings/${encodeURIComponent(LISTING_ID)}/reviews`, {
+          method: "POST",
+          body: JSON.stringify({
+            rating: Number(document.getElementById("rev-rating").value),
+            title: document.getElementById("rev-title").value.trim(),
+            comment: document.getElementById("rev-comment").value.trim(),
+          }),
+        });
+        document.getElementById("no-reviews-msg")?.remove();
+        const r = res.review;
+        const stars = "★".repeat(r.rating) + "☆".repeat(5 - r.rating);
+        const card = document.createElement("div");
+        card.className = "review-card";
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${TG.escapeHtml(r.user_name)}</strong>
+            <span style="color:#f59e0b; font-weight:700;">${stars}</span>
+          </div>
+          <div style="font-weight:700; color:var(--navy-900); margin-top:0.2rem;">${TG.escapeHtml(r.title)}</div>
+          <p class="text-sm" style="color:var(--text-secondary); margin:0.25rem 0 0;">${TG.escapeHtml(r.comment)}</p>`;
+        document.getElementById("reviews-list").prepend(card);
+        document.getElementById("detail-rating").textContent = Number(res.listing_rating).toFixed(1);
+        document.getElementById("detail-review-count").textContent = res.review_count;
+        revForm.reset();
+        TG.toast(res.message, "success");
+      } catch (err) {
+        TG.toast(err.message, "error");
+      }
+    });
+  }
+</script>
+{% endblock %}

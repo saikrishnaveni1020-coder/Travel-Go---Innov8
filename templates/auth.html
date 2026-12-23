@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Sign In / Create Account — Travel Go{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  {% if access_denied %}
+    <div class="alert alert-error">
+      <strong>Access Denied:</strong> This area requires Travel Go Admin privileges. Sign in with an admin account to continue.
+    </div>
+  {% endif %}
+
+  <div class="panel" style="padding:1.8rem;">
+    <div style="text-align:center; margin-bottom:1.25rem;">
+      <div class="brand-mark" style="margin:0 auto 0.65rem; width:46px; height:46px; font-size:1.35rem;">✈</div>
+      <h1 style="margin:0; font-size:1.55rem; color:var(--navy-900);">Welcome to Travel Go</h1>
+      <p class="text-sm text-muted" style="margin-top:0.25rem;">Manage your flights, hotel stays, PNRs, and instant SNS travel alerts.</p>
+    </div>
+
+    <div class="tab-bar" style="justify-content:center;">
+      <button type="button" class="tab-btn active" id="tab-login">Sign In</button>
+      <button type="button" class="tab-btn" id="tab-register">Create Account</button>
+    </div>
+
+    <div id="auth-error" class="alert alert-error hidden"></div>
+
+    <!-- Login Form -->
+    <form id="login-form">
+      <div class="field">
+        <label for="login-email">Email Address</label>
+        <input id="login-email" class="input" type="email" placeholder="you@example.com" required />
+      </div>
+      <div class="field mt-2">
+        <label for="login-password">Password</label>
+        <input id="login-password" class="input" type="password" placeholder="Enter your password" required />
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg mt-3" style="width:100%;">Sign In to Travel Go →</button>
+    </form>
+
+    <!-- Register Form -->
+    <form id="register-form" class="hidden">
+      <div class="field">
+        <label for="reg-name">Full Name</label>
+        <input id="reg-name" class="input" type="text" placeholder="Jordan Taylor" required />
+      </div>
+      <div class="field mt-2">
+        <label for="reg-email">Email Address</label>
+        <input id="reg-email" class="input" type="email" placeholder="jordan@example.com" required />
+      </div>
+      <div class="grid-2 mt-2">
+        <div class="field">
+          <label for="reg-phone">Phone (optional)</label>
+          <input id="reg-phone" class="input" type="tel" placeholder="+1-..." />
+        </div>
+        <div class="field">
+          <label for="reg-currency">Preferred Currency</label>
+          <select id="reg-currency" class="select">
+            {% for code, info in currencies.items() %}
+              <option value="{{ code }}">{{ info.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="field mt-2">
+        <label for="reg-password">Password (min 8 characters)</label>
+        <input id="reg-password" class="input" type="password" minlength="8" placeholder="Create a strong password" required />
+      </div>
+      <button type="submit" class="btn btn-coral btn-lg mt-3" style="width:100%;">Create Free Account →</button>
+    </form>
+
+    <div class="demo-box">
+      <strong>Local Demo Quick-Fill Accounts</strong>
+      <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.5rem;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="fillDemo('traveler@travelgo.demo','TravelGo123!')">
+          Traveler Demo
+        </button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="fillDemo('admin@travelgo.demo','AdminGo123!')">
+          Admin Demo
+        </button>
+      </div>
+      <div class="text-muted" style="font-size:0.75rem; margin-top:0.45rem;">
+        Traveler: <code>traveler@travelgo.demo</code> / <code>TravelGo123!</code><br />
+        Admin: <code>admin@travelgo.demo</code> / <code>AdminGo123!</code>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const NEXT_URL = {{ (next_url or '') | tojson }};
+  const errBox = document.getElementById("auth-error");
+  const tabLogin = document.getElementById("tab-login");
+  const tabRegister = document.getElementById("tab-register");
+  const loginForm = document.getElementById("login-form");
+  const regForm = document.getElementById("register-form");
+
+  function switchTab(mode) {
+    errBox.classList.add("hidden");
+    const isLogin = mode === "login";
+    tabLogin.classList.toggle("active", isLogin);
+    tabRegister.classList.toggle("active", !isLogin);
+    loginForm.classList.toggle("hidden", !isLogin);
+    regForm.classList.toggle("hidden", isLogin);
+  }
+  tabLogin.addEventListener("click", () => switchTab("login"));
+  tabRegister.addEventListener("click", () => switchTab("register"));
+
+  function fillDemo(email, pass) {
+    switchTab("login");
+    document.getElementById("login-email").value = email;
+    document.getElementById("login-password").value = pass;
+  }
+
+  loginForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errBox.classList.add("hidden");
+    try {
+      const res = await TG.api("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: document.getElementById("login-email").value.trim(),
+          password: document.getElementById("login-password").value,
+        }),
+      });
+      TG.toast(res.message, "success");
+      const target = NEXT_URL && NEXT_URL.startsWith("/") ? NEXT_URL : (res.user.role === "admin" ? "/admin" : "/bookings");
+      window.location.href = target;
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.classList.remove("hidden");
+    }
+  });
+
+  regForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errBox.classList.add("hidden");
+    try {
+      const res = await TG.api("/api/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          full_name: document.getElementById("reg-name").value.trim(),
+          email: document.getElementById("reg-email").value.trim(),
+          phone: document.getElementById("reg-phone").value.trim(),
+          preferred_currency: document.getElementById("reg-currency").value,
+          password: document.getElementById("reg-password").value,
+        }),
+      });
+      TG.toast(res.message, "success");
+      window.location.href = NEXT_URL && NEXT_URL.startsWith("/") ? NEXT_URL : "/explore";
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.classList.remove("hidden");
+    }
+  });
+</script>
+{% endblock %}

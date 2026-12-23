@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Travel Go — Cloud Travel Booking Platform{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="{{ url_for('index') }}" class="brand" aria-label="Travel Go Home">
+        <span class="brand-mark">✈</span>
+        <span>Travel <span class="accent">Go</span></span>
+      </a>
+
+      <ul class="nav-links" id="nav-links">
+        <li><a href="{{ url_for('index') }}" class="{{ 'active' if request.endpoint == 'index' else '' }}">Home</a></li>
+        <li><a href="{{ url_for('explore_page', category='flight') }}" class="{{ 'active' if request.endpoint == 'explore_page' and request.args.get('category') == 'flight' else '' }}">Flights</a></li>
+        <li><a href="{{ url_for('explore_page', category='hotel') }}" class="{{ 'active' if request.endpoint == 'explore_page' and request.args.get('category') == 'hotel' else '' }}">Hotels</a></li>
+        <li><a href="{{ url_for('explore_page', category='package') }}" class="{{ 'active' if request.endpoint == 'explore_page' and request.args.get('category') == 'package' else '' }}">Packages</a></li>
+        {% if current_user %}
+          <li><a href="{{ url_for('bookings_page') }}" class="{{ 'active' if request.endpoint == 'bookings_page' else '' }}">My Bookings</a></li>
+          <li><a href="{{ url_for('saved_page') }}" class="{{ 'active' if request.endpoint == 'saved_page' else '' }}">Saved</a></li>
+          {% if current_user.role == 'admin' %}
+            <li><a href="{{ url_for('admin_page') }}" class="{{ 'active' if request.endpoint == 'admin_page' else '' }}">Admin</a></li>
+          {% endif %}
+        {% endif %}
+      </ul>
+
+      <div class="nav-actions">
+        <span class="mode-pill {{ platform_info.active_mode }}"
+          title="{% if platform_info.active_mode == 'aws' %}Connected to Amazon DynamoDB & SNS via IAM Role{% else %}Persistent Local Demo Mode (instance/demo_data.json) + Simulated SNS{% endif %}">
+          <span class="mode-dot"></span>
+          {% if platform_info.active_mode == 'aws' %}AWS Live{% else %}Demo Mode{% endif %}
+        </span>
+
+        <select id="currency-switcher" class="currency-select" aria-label="Select currency">
+          {% for code, info in currencies.items() %}
+            <option value="{{ code }}">{{ info.label }}</option>
+          {% endfor %}
+        </select>
+
+        {% if current_user %}
+          <a href="{{ url_for('notifications_page') }}" class="notif-btn" title="SNS Notifications" aria-label="Notifications">
+            🔔
+            <span id="nav-notif-badge" class="notif-badge {% if unread_notifications == 0 %}hidden{% endif %}">
+              {{ unread_notifications }}
+            </span>
+          </a>
+          <a href="#" id="nav-logout-btn" class="btn btn-outline btn-sm">Sign Out</a>
+        {% else %}
+          <a href="{{ url_for('auth_page') }}" class="btn btn-primary btn-sm">Sign In</a>
+        {% endif %}
+
+        <button type="button" id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a href="{{ url_for('index') }}" class="brand" style="color:#fff;">
+            <span class="brand-mark">✈</span>
+            <span>Travel <span class="accent">Go</span></span>
+          </a>
+          <p class="mt-1 text-sm" style="color:rgba(255,255,255,0.72); max-width:340px;">
+            Cloud-based multi-modal travel booking platform for flights, luxury hotels, and curated holiday packages — engineered for Amazon EC2, DynamoDB, IAM Roles, and SNS.
+          </p>
+        </div>
+        <div>
+          <h4>Explore</h4>
+          <ul>
+            <li><a href="{{ url_for('explore_page', category='flight') }}">Direct Flights</a></li>
+            <li><a href="{{ url_for('explore_page', category='hotel') }}">Hotels & Villas</a></li>
+            <li><a href="{{ url_for('explore_page', category='package') }}">Holiday Packages</a></li>
+            <li><a href="{{ url_for('explore_page') }}">Browse All Trips</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Traveler Hub</h4>
+          <ul>
+            <li><a href="{{ url_for('bookings_page') }}">My Bookings & PNRs</a></li>
+            <li><a href="{{ url_for('saved_page') }}">Saved Wishlist</a></li>
+            <li><a href="{{ url_for('notifications_page') }}">SNS Alerts Center</a></li>
+            <li><a href="{{ url_for('auth_page') }}">Account & Sign In</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Cloud Architecture</h4>
+          <ul>
+            <li>Backend: Python + Flask + Boto3</li>
+            <li>Database: Amazon DynamoDB</li>
+            <li>Hosting: Amazon EC2 + IAM Role</li>
+            <li>Alerts: Amazon SNS Topics</li>
+            <li style="color:#5eead4; font-weight:600;">
+              Mode: {{ 'AWS DynamoDB + SNS' if platform_info.active_mode == 'aws' else 'Local Demo Mode (JSON)' }}
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Travel Go Cloud Booking Platform.</span>
+        <span>Region: {{ platform_info.aws_region }} · Zero hardcoded AWS credentials</span>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script>
+    window.TRAVEL_GO_USER = {{ current_user | tojson }};
+    window.TRAVEL_GO_CURRENCIES = {{ currencies | tojson }};
+    window.TRAVEL_GO_MODE = {{ platform_info.active_mode | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

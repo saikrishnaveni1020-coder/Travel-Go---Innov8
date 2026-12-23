@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Saved Trips — Travel Go{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container">
+    <h1>Saved Trips Wishlist</h1>
+    <p>Keep track of your favorite flights, cliffside hotels, and dream itineraries.</p>
+  </div>
+</section>
+
+<div class="container section-tight">
+  <div id="saved-grid" class="grid-3">
+    <div class="empty-state" style="grid-column:1 / -1;">Loading your saved trips...</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadSaved() {
+    const grid = document.getElementById("saved-grid");
+    try {
+      const res = await TG.api("/api/saved");
+      if (!res.listings.length) {
+        grid.innerHTML = `
+          <div class="empty-state" style="grid-column:1 / -1;">
+            <h3>Your wishlist is empty</h3>
+            <p>Tap the heart icon on any flight, hotel, or package to save it for later.</p>
+            <a href="/explore" class="btn btn-primary mt-1">Explore Trips →</a>
+          </div>`;
+        return;
+      }
+      grid.innerHTML = res.listings.map(TG.renderListingCard).join("");
+    } catch (err) {
+      grid.innerHTML = `<div class="alert alert-error" style="grid-column:1 / -1;">${TG.escapeHtml(err.message)}</div>`;
+    }
+  }
+  window.addEventListener("tg:currency-changed", () => TG.refreshAllPrices());
+  loadSaved();
+</script>
+{% endblock %}

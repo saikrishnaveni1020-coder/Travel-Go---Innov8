@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}Travel Go — Book Flights, Hotels & Cloud-Powered Escapes{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-bg"></div>
+  <div class="container hero-content">
+    <div class="hero-eyebrow">
+      <span>☁</span>
+      <span>Powered by AWS DynamoDB · SNS Instant Alerts · EC2 Ready</span>
+    </div>
+    <h1>Book Your Next Journey.<br />Confirmed in the Cloud.</h1>
+    <p class="lead">
+      Compare nonstop flights, boutique cliffside hotels, and curated holiday packages with live seat & room inventory and real-time booking notifications.
+    </p>
+
+    <div class="search-panel">
+      <div class="search-tabs" id="hero-search-tabs">
+        <button type="button" class="search-tab active" data-cat="">All Travel</button>
+        <button type="button" class="search-tab" data-cat="flight">✈ Flights</button>
+        <button type="button" class="search-tab" data-cat="hotel">🏨 Hotels</button>
+        <button type="button" class="search-tab" data-cat="package">🧭 Packages</button>
+      </div>
+      <form id="hero-search-form" action="{{ url_for('explore_page') }}" method="get">
+        <input type="hidden" name="category" id="hero-category-input" value="" />
+        <div class="search-grid">
+          <div class="field">
+            <label for="hero-q">Destination, City or Airline</label>
+            <input id="hero-q" name="q" class="input" type="text" placeholder="Tokyo, Santorini, Bali, Swiss Alps..." />
+          </div>
+          <div class="field">
+            <label for="hero-date">Preferred Travel Date</label>
+            <input id="hero-date" name="date" class="input" type="date" value="{{ default_depart }}" />
+          </div>
+          <div class="field">
+            <label for="hero-guests">Travelers</label>
+            <select id="hero-guests" name="guests" class="select">
+              <option value="1">1 Traveler</option>
+              <option value="2" selected>2 Travelers</option>
+              <option value="3">3 Travelers</option>
+              <option value="4">4 Travelers</option>
+              <option value="6">6 Travelers</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-coral btn-lg">Search Trips →</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="hero-stats">
+      <div class="hero-stat">
+        <strong>{{ counts.flight }}+</strong>
+        <span>Global Flight Routes</span>
+      </div>
+      <div class="hero-stat">
+        <strong>{{ counts.hotel }}+</strong>
+        <span>Boutique Hotels & Villas</span>
+      </div>
+      <div class="hero-stat">
+        <strong>{{ counts.package }}+</strong>
+        <span>Curated Holiday Packages</span>
+      </div>
+      <div class="hero-stat">
+        <strong>24/7</strong>
+        <span>Real-Time SNS Alerts</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container">
+    <div class="promo-strip">
+      <div>
+        <strong style="color:var(--navy-900); font-size:1rem;">🎉 Exclusive Launch Savings</strong>
+        <span class="text-sm text-muted" style="display:block;">Click any promo code to copy and apply at checkout for instant fare discounts.</span>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:0.55rem;">
+        {% for code, rule in promo_codes.items() %}
+          <button type="button" class="promo-code-chip" data-copy-promo="{{ code }}" title="{{ rule.description }}">
+            {{ code }} · {{ rule.description }}
+          </button>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2>Featured Escapes</h2>
+        <p>Handpicked flights, cliffside stays, and all-in-one holiday itineraries.</p>
+      </div>
+      <a href="{{ url_for('explore_page') }}" class="btn btn-outline">Explore All ({{ counts.total }}) →</a>
+    </div>
+
+    <div class="grid-3">
+      {% for item in featured_listings %}
+        {% set is_saved = current_user and item.listing_id in current_user.saved_listings %}
+        <article class="card listing-card">
+          <div class="card-media">
+            <a href="{{ url_for('listing_detail_page', listing_id=item.listing_id) }}">
+              <img src="{{ item.image }}" alt="{{ item.title }}" loading="lazy" />
+            </a>
+            <div class="card-media-top">
+              <span class="badge badge-{{ item.category }}">{{ item.category|capitalize }}</span>
+              <button type="button" class="save-heart {{ 'saved' if is_saved else '' }}"
+                title="{{ 'Saved to Wishlist' if is_saved else 'Save trip' }}"
+                onclick="TG.toggleSave('{{ item.listing_id }}', this)">{{ '♥' if is_saved else '♡' }}</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="card-meta-row">
+              <span>{{ item.destination }}, {{ item.country }}</span>
+              <span class="rating-chip"><span class="star">★</span> {{ "%.1f"|format(item.rating) }}</span>
+            </div>
+            <h3 class="card-title">
+              <a href="{{ url_for('listing_detail_page', listing_id=item.listing_id) }}">{{ item.title }}</a>
+            </h3>
+            <p class="card-sub">{{ item.provider }} · {{ item.duration }}</p>
+            <div class="chip-row">
+              {% for am in item.amenities[:3] %}
+                <span class="chip">{{ am }}</span>
+              {% endfor %}
+            </div>
+            <div class="card-footer">
+              <div class="price-block">
+                <small>{{ 'per night' if item.category == 'hotel' else 'per traveler' }} · {{ item.available_units }} left</small>
+                <strong data-price-usd="{{ item.price }}">${{ "%.2f"|format(item.price) }}</strong>
+              </div>
+              <a class="btn btn-primary btn-sm" href="{{ url_for('listing_detail_page', listing_id=item.listing_id) }}">View & Book</a>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section" style="padding-top:0;">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2>Trending Destinations</h2>
+        <p>Tap a destination to filter flights, hotels, and packages right away.</p>
+      </div>
+    </div>
+    <div class="grid-3">
+      {% for dest in popular_destinations %}
+        <a href="{{ url_for('explore_page', destination=dest.name) }}" class="dest-card">
+          <img src="{{ dest.image }}" alt="{{ dest.name }}, {{ dest.country }}" loading="lazy" />
+          <div class="dest-card-info">
+            <h3>{{ dest.name }}, {{ dest.country }}</h3>
+            <p>{{ dest.tagline }}</p>
+            <span class="dest-price-tag">From <span data-price-usd="{{ dest.from_price }}">${{ dest.from_price }}</span></span>
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section" style="padding-top:0;">
+  <div class="container">
+    <div class="cloud-band">
+      <h2>Built for Reliable Cloud-Native Travel Operations</h2>
+      <p class="sub">
+        Travel Go seamlessly separates local development from AWS production. Run offline with persistent JSON storage and simulated alerts, or deploy to Amazon EC2 with an IAM Instance Profile for live DynamoDB persistence and SNS notifications.
+      </p>
+      <div class="grid-4">
+        <div class="arch-card">
+          <div style="font-size:1.5rem;">🗄️</div>
+          <h4>Amazon DynamoDB</h4>
+          <p>5 purpose-built NoSQL tables storing users, listings, bookings, reviews, and notifications with conditional inventory updates.</p>
+        </div>
+        <div class="arch-card">
+          <div style="font-size:1.5rem;">🔔</div>
+          <h4>Amazon SNS</h4>
+          <p>Event-driven topic publishing for welcome emails, PNR confirmations, itinerary updates, status transitions, and cancellations.</p>
+        </div>
+        <div class="arch-card">
+          <div style="font-size:1.5rem;">🛡️</div>
+          <h4>AWS IAM Roles</h4>
+          <p>Zero hardcoded access keys. EC2 instance profile supplies short-lived least-privilege credentials through Boto3's default chain.</p>
+        </div>
+        <div class="arch-card">
+          <div style="font-size:1.5rem;">🖥️</div>
+          <h4>Amazon EC2</h4>
+          <p>Production-ready Gunicorn &amp; systemd unit configuration included for fast, repeatable deployment in any AWS region.</p>
+        </div>
+      </div>
+      <div style="margin-top:1.5rem; display:flex; flex-wrap:wrap; gap:0.75rem;">
+        <a href="{{ url_for('explore_page') }}" class="btn btn-coral">Start Booking Now</a>
+        <a href="{{ url_for('auth_page') }}" class="btn btn-outline" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.35);">Create Traveler Account</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll("#hero-search-tabs .search-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#hero-search-tabs .search-tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("hero-category-input").value = btn.getAttribute("data-cat") || "";
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+{% block title %}Operations Console — Travel Go Admin{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+    <div>
+      <h1>Travel Go Operations Console</h1>
+      <p>Manage flights, hotels, packages, traveler bookings, and monitor DynamoDB / SNS activity.</p>
+    </div>
+    <button type="button" class="btn btn-coral" onclick="openListingModal()">+ Add New Listing</button>
+  </div>
+</section>
+
+<div class="container section-tight">
+  <!-- KPI Strip -->
+  <div class="kpi-grid" id="admin-kpis">
+    <div class="kpi-card"><div class="label">Total Revenue</div><div class="value" id="kpi-rev">—</div><div class="sub">Active bookings</div></div>
+    <div class="kpi-card"><div class="label">Bookings</div><div class="value" id="kpi-bookings">—</div><div class="sub" id="kpi-bookings-sub">—</div></div>
+    <div class="kpi-card"><div class="label">Catalog &amp; Inventory</div><div class="value" id="kpi-listings">—</div><div class="sub" id="kpi-inv-sub">—</div></div>
+    <div class="kpi-card"><div class="label">SNS Events</div><div class="value" id="kpi-sns">—</div><div class="sub" id="kpi-mode-sub">{{ platform_info.active_mode|upper }} mode</div></div>
+  </div>
+
+  <div class="tab-bar" id="admin-tabs">
+    <button type="button" class="tab-btn active" data-panel="panel-listings">Inventory Listings</button>
+    <button type="button" class="tab-btn" data-panel="panel-bookings">All Bookings</button>
+    <button type="button" class="tab-btn" data-panel="panel-sns">SNS Dispatch Log</button>
+    <button type="button" class="tab-btn" data-panel="panel-cloud">Cloud Health</button>
+  </div>
+
+  <!-- Listings Panel -->
+  <div class="panel admin-panel" id="panel-listings">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th><th>Category</th><th>Title</th><th>Destination</th><th>Price</th><th>Availability</th><th>Rating</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="admin-listings-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Bookings Panel -->
+  <div class="panel admin-panel hidden" id="panel-bookings">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Booking / PNR</th><th>Traveler</th><th>Trip</th><th>Date</th><th>Total</th><th>Status</th><th>Manage</th>
+          </tr>
+        </thead>
+        <tbody id="admin-bookings-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SNS Log Panel -->
+  <div class="panel admin-panel hidden" id="panel-sns">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Time</th><th>Event</th><th>Subject</th><th>Channel</th><th>Message ID</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="admin-sns-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Cloud Health Panel -->
+  <div class="panel admin-panel hidden" id="panel-cloud">
+    <h3 style="margin-top:0; color:var(--navy-900);">AWS &amp; Runtime Status</h3>
+    <div id="admin-cloud-info" class="grid-2"></div>
+  </div>
+</div>
+
+<!-- Create / Edit Listing Modal -->
+<div class="modal-backdrop" id="listing-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="listing-modal-title">Add Travel Listing</h3>
+      <button type="button" class="modal-close" onclick="TG.closeModal('listing-modal')">×</button>
+    </div>
+    <form id="listing-form">
+      <input type="hidden" id="lf-mode" value="create" />
+      <input type="hidden" id="lf-id" />
+      <div class="grid-2">
+        <div class="field">
+          <label for="lf-category">Category</label>
+          <select id="lf-category" class="select" required>
+            <option value="flight">Flight</option>
+            <option value="hotel">Hotel</option>
+            <option value="package">Holiday Package</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="lf-provider">Airline / Hotel / Operator</label>
+          <input id="lf-provider" class="input" type="text" required placeholder="SkyHorizon Airlines" />
+        </div>
+      </div>
+      <div class="field mt-1">
+        <label for="lf-title">Title</label>
+        <input id="lf-title" class="input" type="text" required placeholder="San Francisco (SFO) → Sydney (SYD)" />
+      </div>
+      <div class="grid-3 mt-1" style="gap:0.65rem;">
+        <div class="field">
+          <label for="lf-origin">Origin / Area</label>
+          <input id="lf-origin" class="input" type="text" placeholder="SFO / Downtown" />
+        </div>
+        <div class="field">
+          <label for="lf-destination">Destination</label>
+          <input id="lf-destination" class="input" type="text" required placeholder="Sydney" />
+        </div>
+        <div class="field">
+          <label for="lf-country">Country</label>
+          <input id="lf-country" class="input" type="text" placeholder="Australia" />
+        </div>
+      </div>
+      <div class="grid-4 mt-1" style="gap:0.65rem;">
+        <div class="field">
+          <label for="lf-price">Price (USD)</label>
+          <input id="lf-price" class="input" type="number" step="0.01" min="1" required />
+        </div>
+        <div class="field">
+          <label for="lf-total">Total Units</label>
+          <input id="lf-total" class="input" type="number" min="1" value="20" required />
+        </div>
+        <div class="field">
+          <label for="lf-avail">Available</label>
+          <input id="lf-avail" class="input" type="number" min="0" value="20" required />
+        </div>
+        <div class="field">
+          <label for="lf-duration">Duration</label>
+          <input id="lf-duration" class="input" type="text" placeholder="5 Days / 4 Nights" />
+        </div>
+      </div>
+      <div class="field mt-1">
+        <label for="lf-description">Description</label>
+        <textarea id="lf-description" class="textarea" rows="3" required placeholder="Describe route, rooms, or itinerary highlights..."></textarea>
+      </div>
+      <div class="field mt-1">
+        <label for="lf-amenities">Amenities (comma separated)</label>
+        <input id="lf-amenities" class="input" type="text" placeholder="Wi-Fi, Breakfast, Pool, Airport Shuttle" />
+      </div>
+      <div class="field mt-1">
+        <label style="display:flex; align-items:center; gap:0.45rem; text-transform:none;">
+          <input id="lf-featured" type="checkbox" /> Feature this listing on the homepage
+        </label>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:0.6rem; margin-top:1.25rem;">
+        <button type="button" class="btn btn-outline" onclick="TG.closeModal('listing-modal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Listing</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let adminData = null;
+
+  document.querySelectorAll("#admin-tabs .tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#admin-tabs .tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.querySelectorAll(".admin-panel").forEach((p) => p.classList.add("hidden"));
+      document.getElementById(btn.getAttribute("data-panel")).classList.remove("hidden");
+    });
+  });
+
+  function renderOverview() {
+    if (!adminData) return;
+    const k = adminData.kpis;
+    document.getElementById("kpi-rev").textContent = TG.formatMoney(k.total_revenue);
+    document.getElementById("kpi-bookings").textContent = k.total_bookings;
+    document.getElementById("kpi-bookings-sub").textContent = `${k.active_bookings} active · ${k.cancelled_bookings} cancelled`;
+    document.getElementById("kpi-listings").textContent = k.total_listings;
+    document.getElementById("kpi-inv-sub").textContent = `${k.available_inventory} open seats/rooms/spots`;
+    document.getElementById("kpi-sns").textContent = k.sns_events_sent;
+
+    document.getElementById("admin-listings-body").innerHTML = adminData.listings.map((l) => `
+      <tr>
+        <td><code>${TG.escapeHtml(l.listing_id)}</code></td>
+        <td><span class="badge badge-${TG.escapeHtml(l.category)}">${TG.escapeHtml(l.category)}</span></td>
+        <td><strong>${TG.escapeHtml(l.title)}</strong>${l.featured ? ` <span class="badge badge-package">Featured</span>` : ""}</td>
+        <td>${TG.escapeHtml(l.destination)}</td>
+        <td>${TG.formatMoney(l.price)}</td>
+        <td>${l.available_units} / ${l.total_units}</td>
+        <td>★ ${Number(l.rating || 4.8).toFixed(1)}</td>
+        <td style="white-space:nowrap;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="editListing('${TG.escapeHtml(l.listing_id)}')">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" onclick="deleteListing('${TG.escapeHtml(l.listing_id)}')">Delete</button>
+        </td>
+      </tr>`).join("");
+
+    document.getElementById("admin-bookings-body").innerHTML = adminData.bookings.map((b) => `
+      <tr>
+        <td><strong>${TG.escapeHtml(b.booking_id)}</strong><br/><span class="text-muted text-sm">PNR: ${TG.escapeHtml(b.pnr_code)}</span></td>
+        <td>${TG.escapeHtml(b.traveler_name)}<br/><span class="text-muted text-sm">${TG.escapeHtml(b.traveler_email)}</span></td>
+        <td>${TG.escapeHtml(b.listing_title)}</td>
+        <td>${TG.escapeHtml(b.check_in_date)}</td>
+        <td><strong>${TG.formatMoney(b.total_amount)}</strong></td>
+        <td><span class="badge badge-${TG.escapeHtml(b.status)}">${TG.escapeHtml(b.status.replace("_", " "))}</span></td>
+        <td style="white-space:nowrap;">
+          <select class="select" style="padding:0.35rem 0.5rem; font-size:0.8rem; width:auto;" onchange="changeBookingStatus('${TG.escapeHtml(b.booking_id)}', this.value)">
+            ${["confirmed", "checked_in", "completed", "cancelled"].map((st) => `<option value="${st}" ${b.status === st ? "selected" : ""}>${st.replace("_", " ")}</option>`).join("")}
+          </select>
+        </td>
+      </tr>`).join("") || `<tr><td colspan="7" class="text-muted">No bookings yet.</td></tr>`;
+
+    document.getElementById("admin-sns-body").innerHTML = adminData.notifications.map((n) => `
+      <tr>
+        <td class="text-sm">${TG.formatDateTime(n.created_at)}</td>
+        <td><code>${TG.escapeHtml(n.event_type)}</code></td>
+        <td>${TG.escapeHtml(n.subject)}</td>
+        <td>${TG.escapeHtml(n.channel)}</td>
+        <td><code style="font-size:0.75rem;">${TG.escapeHtml(n.sns_message_id)}</code></td>
+        <td><span class="badge badge-${TG.escapeHtml(n.status)}">${TG.escapeHtml(n.status)}</span></td>
+      </tr>`).join("");
+
+    const p = adminData.platform;
+    document.getElementById("admin-cloud-info").innerHTML = `
+      <div class="kpi-card">
+        <div class="label">Active Runtime Mode</div>
+        <div class="value" style="font-size:1.3rem;">${p.active_mode === "aws" ? "AWS DynamoDB + SNS" : "Local Demo Mode"}</div>
+        <div class="sub">Region: ${TG.escapeHtml(p.aws_region)} · Auth: ${TG.escapeHtml(p.auth_mechanism)}</div>
+        ${p.fallback_reason ? `<div class="alert alert-info mt-2" style="margin-bottom:0;">${TG.escapeHtml(p.fallback_reason)}</div>` : ""}
+      </div>
+      <div class="kpi-card">
+        <div class="label">Configured DynamoDB Tables</div>
+        <ul class="text-sm" style="margin:0.5rem 0 0; padding-left:1.1rem; color:var(--text-secondary);">
+          ${Object.entries(p.dynamodb_tables || {}).map(([k, v]) => `<li><strong>${TG.escapeHtml(k)}:</strong> <code>${TG.escapeHtml(v)}</code></li>`).join("")}
+        </ul>
+      </div>`;
+  }
+
+  async function loadOverview() {
+    try {
+      adminData = await TG.api("/api/admin/overview");
+      renderOverview();
+    } catch (err) {
+      TG.toast(err.message, "error");
+    }
+  }
+
+  function openListingModal() {
+    document.getElementById("listing-modal-title").textContent = "Add New Travel Listing";
+    document.getElementById("lf-mode").value = "create";
+    document.getElementById("lf-id").value = "";
+    document.getElementById("listing-form").reset();
+    document.getElementById("lf-total").value = "20";
+    document.getElementById("lf-avail").value = "20";
+    TG.openModal("listing-modal");
+  }
+
+  function editListing(id) {
+    const l = adminData?.listings.find((x) => x.listing_id === id);
+    if (!l) return;
+    document.getElementById("listing-modal-title").textContent = `Edit Listing ${l.listing_id}`;
+    document.getElementById("lf-mode").value = "edit";
+    document.getElementById("lf-id").value = l.listing_id;
+    document.getElementById("lf-category").value = l.category;
+    document.getElementById("lf-provider").value = l.provider || "";
+    document.getElementById("lf-title").value = l.title || "";
+    document.getElementById("lf-origin").value = l.origin || "";
+    document.getElementById("lf-destination").value = l.destination || "";
+    document.getElementById("lf-country").value = l.country || "";
+    document.getElementById("lf-price").value = l.price;
+    document.getElementById("lf-total").value = l.total_units;
+    document.getElementById("lf-avail").value = l.available_units;
+    document.getElementById("lf-duration").value = l.duration || "";
+    document.getElementById("lf-description").value = l.description || "";
+    document.getElementById("lf-amenities").value = (l.amenities || []).join(", ");
+    document.getElementById("lf-featured").checked = Boolean(l.featured);
+    TG.openModal("listing-modal");
+  }
+
+  document.getElementById("listing-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const mode = document.getElementById("lf-mode").value;
+    const id = document.getElementById("lf-id").value;
+    const payload = {
+      category: document.getElementById("lf-category").value,
+      provider: document.getElementById("lf-provider").value.trim(),
+      title: document.getElementById("lf-title").value.trim(),
+      origin: document.getElementById("lf-origin").value.trim(),
+      destination: document.getElementById("lf-destination").value.trim(),
+      country: document.getElementById("lf-country").value.trim(),
+      price: Number(document.getElementById("lf-price").value),
+      total_units: Number(document.getElementById("lf-total").value),
+      available_units: Number(document.getElementById("lf-avail").value),
+      duration: document.getElementById("lf-duration").value.trim(),
+      description: document.getElementById("lf-description").value.trim(),
+      amenities: document.getElementById("lf-amenities").value,
+      featured: document.getElementById("lf-featured").checked,
+    };
+    try {
+      const url = mode === "edit" ? `/api/listings/${encodeURIComponent(id)}` : "/api/listings";
+      const method = mode === "edit" ? "PUT" : "POST";
+      const res = await TG.api(url, { method, body: JSON.stringify(payload) });
+      TG.closeModal("listing-modal");
+      TG.toast(res.message, "success");
+      await loadOverview();
+    } catch (err) {
+      TG.toast(err.message, "error");
+    }
+  });
+
+  async function deleteListing(id) {
+    if (!confirm(`Delete listing ${id}? This removes it from catalog and clears its reviews.`)) return;
+    try {
+      const res = await TG.api(`/api/listings/${encodeURIComponent(id)}`, { method: "DELETE" });
+      TG.toast(res.message, "success");
+      await loadOverview();
+    } catch (err) {
+      TG.toast(err.message, "error");
+    }
+  }
+
+  async function changeBookingStatus(bookingId, newStatus) {
+    try {
+      const res = await TG.api(`/api/bookings/${encodeURIComponent(bookingId)}`, {
+        method: "PUT",
+        body: JSON.stringify({ status: newStatus }),
+      });
+      TG.toast(res.message, "success");
+      if (res.notification) TG.toast(`SNS Event: ${res.notification.subject}`, "sns");
+      await loadOverview();
+    } catch (err) {
+      TG.toast(err.message, "error");
+      await loadOverview();
+    }
+  }
+
+  window.addEventListener("tg:currency-changed", renderOverview);
+  loadOverview();
+</script>
+{% endblock %}

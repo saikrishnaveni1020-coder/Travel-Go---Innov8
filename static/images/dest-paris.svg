@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="psky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#355c96"/>
+      <stop offset="45%" stop-color="#a86d8c"/>
+      <stop offset="78%" stop-color="#f2a679"/>
+      <stop offset="100%" stop-color="#ffe0ad"/>
+    </linearGradient>
+    <linearGradient id="seine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#607ea8"/>
+      <stop offset="50%" stop-color="#3a527a"/>
+      <stop offset="100%" stop-color="#192842"/>
+    </linearGradient>
+    <radialGradient id="psun" cx="55%" cy="60%" r="40%">
+      <stop offset="0%" stop-color="#fff0cc" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#fff0cc" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#psky)"/>
+  <circle cx="440" cy="360" r="260" fill="url(#psun)"/>
+  <!-- Soft Clouds -->
+  <g fill="#ffdcc2" opacity="0.45">
+    <ellipse cx="160" cy="175" rx="95" ry="18"/>
+    <ellipse cx="620" cy="145" rx="115" ry="20"/>
+    <ellipse cx="320" cy="230" rx="80" ry="14"/>
+  </g>
+  <!-- Distant Eiffel Tower -->
+  <g fill="#2b2640">
+    <polygon points="438,85 442,85 447,190 458,295 485,395 512,430 478,430 462,385 440,375 418,385 402,430 368,430 395,395 422,295 433,190"/>
+    <rect x="415" y="292" width="50" height="7" rx="2"/>
+    <rect x="424" y="212" width="32" height="6" rx="2"/>
+    <path d="M404,430 Q440,368 476,430 Z" fill="#f2a679" opacity="0.5"/>
+  </g>
+  <!-- Haussmann Rooftops Silhouette -->
+  <g fill="#212338">
+    <rect x="0" y="340" width="90" height="90"/><polygon points="0,340 12,318 78,318 90,340"/>
+    <rect x="92" y="355" width="105" height="75"/><rect x="200" y="365" width="85" height="65"/>
+    <rect x="520" y="355" width="100" height="75"/><polygon points="520,355 535,332 605,332 620,355"/>
+    <rect x="624" y="342" width="95" height="88"/><rect x="722" y="330" width="78" height="100"/>
+    <!-- Dome -->
+    <path d="M295,395 Q330,330 365,395 Z"/><rect x="326" y="328" width="8" height="14"/>
+  </g>
+  <!-- Trees along quay -->
+  <g fill="#1c2b3a">
+    <circle cx="55" cy="415" r="24"/><circle cx="110" cy="420" r="20"/>
+    <circle cx="695" cy="418" r="26"/><circle cx="755" cy="412" r="28"/>
+  </g>
+  <!-- Seine River -->
+  <rect x="0" y="425" width="800" height="175" fill="url(#seine)"/>
+  <!-- Historic Bridge -->
+  <path d="M0,455 L800,455 L800,485 L710,485 Q650,456 590,485 L460,485 Q400,452 340,485 L210,485 Q150,456 90,485 L0,485 Z" fill="#181c2e"/>
+  <!-- Street Lamps Glow -->
+  <g fill="#ffdf8a">
+    <circle cx="145" cy="442" r="5"/><circle cx="275" cy="442" r="5"/><circle cx="400" cy="442" r="5"/>
+    <circle cx="525" cy="442" r="5"/><circle cx="655" cy="442" r="5"/>
+  </g>
+  <g fill="#ffd98a" opacity="0.3">
+    <rect x="135" y="495" width="20" height="3" rx="1"/><rect x="378" y="498" width="44" height="4" rx="2"/>
+    <rect x="515" y="495" width="22" height="3" rx="1"/><rect x="360" y="520" width="80" height="3" rx="1.5"/>
+    <rect x="405" y="544" width="60" height="3" rx="1.5"/>
+  </g>
+</svg>
